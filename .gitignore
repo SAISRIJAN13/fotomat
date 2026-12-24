@@ -21,3 +21,4 @@ npm-debug.log*
 
 # System
 Thumbs.db
+.vercel

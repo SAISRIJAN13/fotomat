@@ -26,10 +26,13 @@
   },
   "homepage": "https://github.com/SAISRIJAN13/fotomat#readme",
   "devDependencies": {
+    "playwright-core": "^1.66.1",
     "typescript": "~5.4.0",
     "vite": "^5.0.0"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.39.0"
+    "@google/model-viewer": "^4.0.0",
+    "@supabase/supabase-js": "^2.39.0",
+    "peerjs": "^1.5.5"
   }
 }

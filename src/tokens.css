@@ -1,0 +1,84 @@
+/* EMBER — design tokens (single source of truth; no DESIGN.md) */
+/* Primitive → semantic → component layers. Pass 5 scales. */
+
+:root {
+  /* ── primitives (per approved palette, D10 rose included) ────────── */
+  --wood-0: #120b07;   /* page base */
+  --wood-1: #1c120a;   /* bark deep */
+  --wood-2: #2b1c12;   /* bark mid */
+  --wood-3: #3a2418;   /* bark light */
+  --burgundy-deep: #4a1420;
+  --burgundy: #6b1f2e;
+  --blood: #8f2233;    /* fill accents only — never thin text */
+  --rose: #e07a85;     /* red TEXT on dark wood — Log out, errors, ✕ (D10) */
+  --ember: #a8642f;    /* amber — LEDs, GO sheen, focus, selection outline */
+  --cream: #e6d7c2;    /* primary text */
+  --dim: #9a8875;      /* secondary text */
+
+  /* ── semantics ───────────────────────────────────────────────────── */
+  --bg: var(--wood-0);
+  --bg-wood: var(--wood-1);
+  --surface: var(--wood-2);
+  --surface-tint: var(--burgundy-deep);
+  --text-primary: var(--cream);
+  --text-secondary: var(--dim);
+  --text-danger: var(--rose);
+  --accent-fill: var(--blood);
+  --accent-glow: var(--ember);
+  --border: var(--wood-3);
+  --border-strong: #4a3328;
+
+  --glass-bezel: #2b1c12;
+  --glass-inner: #0d0806;
+  --glass-radius: 12px;
+  --glass-bezel-radius: 24px;
+
+  /* ── type scale (12/13/14/16/20/26/32) ───────────────────────────── */
+  --font-display: 'Unica One', 'Impact', sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --fs-caption: 12px;
+  --fs-error: 13px;
+  --fs-small: 14px;
+  --fs-body: 16px;
+  --fs-key: 20px;
+  --fs-title: 26px;
+  --fs-display: 32px;
+  --lh-tight: 1.15;
+  --lh-body: 1.5;
+
+  /* ── spacing (4px grid) ──────────────────────────────────────────── */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --screen-pad: var(--sp-5);
+
+  /* ── radii ───────────────────────────────────────────────────────── */
+  --r-chip: 2px;
+  --r-input: 2px;
+  --r-key: 6px;
+  --r-glass: var(--glass-radius);
+
+  /* ── motion (150/300/600/900; beats ≤700) ────────────────────────── */
+  --dur-fast: 150ms;
+  --dur-mid: 300ms;
+  --dur-slow: 600ms;
+  --dur-wake: 900ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ── z-index ─────────────────────────────────────────────────────── */
+  --z-glass: 10;
+  --z-panel: 30;
+  --z-drawer: 40;
+  --z-toast: 50;
+
+  /* ── touch targets ───────────────────────────────────────────────── */
+  --target-min: 44px;
+
+  /* ── legacy-safe font stack for strip canvas ─────────────────────── */
+  --strip-font: 'IBM Plex Sans', sans-serif;
+}
