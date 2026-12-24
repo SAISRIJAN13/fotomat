@@ -48,6 +48,7 @@ export async function signUp(username, password) {
   });
   if (error) {
     if (/already registered/i.test(error.message)) return { ok: false, error: { message: `"${username}" is taken — try another name.` } };
+    if (/rate limit/i.test(error.message)) return { ok: false, error: { message: 'Too many sign-up attempts from this network. Wait a few minutes, then try once.' } };
     if (/confirm|verif/i.test(error.message)) return { ok: false, error: { message: GATE_MSG } };
     return { ok: false, error };
   }
