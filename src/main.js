@@ -335,6 +335,7 @@ function initPeer() {
       case 'ready':
         break;
       case 'peer-open':
+        $('#err-invite').textContent = '';
         enterCapture();
         break;
       case 'half': {
@@ -365,13 +366,29 @@ function initPeer() {
         if (document.body.dataset.screen === 'frames') renderFramePreview();
         else redrawStrip();
         break;
-      case 'error':
+      case 'error': {
+        const e = payload || {};
         if (s.role === 'join') {
-          $('#err-enter').textContent = 'Could not reach that code. Check and try again.';
+          if (e.type === 'peer-unavailable') {
+            $('#err-enter').textContent = 'No booth found with that code — codes expire after 10 minutes. Ask for a fresh one.';
+          } else {
+            $('#err-enter').textContent = 'Could not reach the connection service from this device. Check Wi-Fi or VPN, then try again.';
+          }
           $('#btn-enter-go').disabled = false;
           state.session = null;
+        } else if (!s.hasPair()) {
+          // host's link to the cloud died before anyone joined — the code on
+          // screen is unjoinable, so mint a fresh one (once) and say so
+          if (state.hostErrorRetry) {
+            $('#err-invite').textContent = 'Connection service unreachable — this code may not be joinable. Check Wi-Fi/VPN, then Leave and start a new booth.';
+            return;
+          }
+          state.hostErrorRetry = true;
+          toast('Connection interrupted — new code generated');
+          openInvite();          // fresh Session → fresh code, replays initPeer
         }
         break;
+      }
       case 'peer-close':
         showRescue();
         break;
