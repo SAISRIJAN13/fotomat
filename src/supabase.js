@@ -21,27 +21,52 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 export function setKeep(on) { localStorage.setItem('ember-keep', on ? '1' : '0'); }
 export function keepMe() { return localStorage.getItem('ember-keep') !== '0'; }
 
-/** Returns { ok, needsVerify } — account-based nav (Photobooth / My pictures / Log out) */
-export async function signUp(email, password, username) {
+/* Username + password is the account model. Supabase itself needs an
+ * email, so we mint a deterministic one per username (`slug@gmail.com` —
+ * gmail.com is the one domain this project's email validation provably
+ * accepts) and remember the mapping locally. No verification, no email
+ * sending: this only works while the project's Confirm-email gate is OFF. */
+const LS_LOGIN_MAP = 'ember-login-map';
+
+function loadMap() {
+  try { return JSON.parse(localStorage.getItem(LS_LOGIN_MAP) || '{}'); } catch { return {}; }
+}
+function saveMap(m) { try { localStorage.setItem(LS_LOGIN_MAP, JSON.stringify(m)); } catch { /* quota */ } }
+
+/** Deterministic email for a username — same name, same email, any device. */
+export function emailFor(username) {
+  const slug = (username || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) || 'ember';
+  return `${slug}@gmail.com`;
+}
+
+/** Returns { ok } — account-based nav (Photobooth / My pictures / Log out) */
+export async function signUp(username, password) {
+  const email = emailFor(username);
   const { data, error } = await supabase.auth.signUp({
     email, password,
     options: { data: { username } },
   });
-  if (error) return { ok: false, error };
-  return { ok: true, session: data.session ?? null, needsVerify: !data.session };
-}
-
-export async function signIn(email, password) {
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { ok: false, error };
+  if (error) {
+    if (/already registered/i.test(error.message)) return { ok: false, error: { message: `"${username}" is taken — try another name.` } };
+    if (/confirm|verif/i.test(error.message)) return { ok: false, error: { message: GATE_MSG } };
+    return { ok: false, error };
+  }
+  if (!data.session) return { ok: false, error: { message: GATE_MSG } };
+  const m = loadMap(); m[username.toLowerCase()] = email; saveMap(m);
   return { ok: true };
 }
 
-export async function resendVerification(email) {
-  const { error } = await supabase.auth.resend({ type: 'signup', email });
+export async function signIn(username, password) {
+  const key = (username || '').toLowerCase();
+  const email = loadMap()[key] || emailFor(username);
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { ok: false, error };
+  const m = loadMap(); m[key] = email; saveMap(m);
   return { ok: true };
 }
+
+const GATE_MSG = 'Sign-up is blocked by this project\'s Supabase settings (Email Confirm is ON). '
+  + 'In Supabase → SQL Editor run: update auth.config set MAILER_AUTOCONFIRM = true; then try again.';
 
 /** a stored session only counts while its access token is still valid —
  *  getSession() reads localStorage without checking expiry, so a stale

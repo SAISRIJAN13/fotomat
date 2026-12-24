@@ -142,6 +142,13 @@ function setAuthTab(tab) {
   $('#tab-signup').setAttribute('aria-selected', String(tab === 'signup'));
   $('#form-signin').classList.toggle('hidden', tab !== 'signin');
   $('#form-signup').classList.toggle('hidden', tab !== 'signup');
+  if (tab === 'signup') syncPlaceboEmail();
+}
+
+/** the email field is a placebo — the real account is name + password,
+ *  and this just previews the auto-minted email for that name */
+function syncPlaceboEmail() {
+  $('#in-email').value = S.emailFor($('#in-username').value.trim());
 }
 
 async function submitAuth(tab, ev) {
@@ -149,39 +156,20 @@ async function submitAuth(tab, ev) {
   const errEl = tab === 'signin' ? $('#err-signin') : $('#err-signup');
   const btn = tab === 'signin' ? $('#btn-submit-signin') : $('#btn-submit-signup');
   errEl.textContent = '';
-  const email = (tab === 'signin' ? $('#in-signin-email') : $('#in-email')).value.trim();
+  const uname = (tab === 'signin' ? $('#in-signin-username') : $('#in-username')).value.trim();
   const pass = (tab === 'signin' ? $('#in-signin-password') : $('#in-password')).value;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { errEl.textContent = 'Enter a valid email address.'; return; }
+  if (!uname) { errEl.textContent = tab === 'signin' ? 'Enter your name.' : 'Pick a name — it is your account.'; return; }
   if (pass.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; return; }
   S.setKeep($('#check-keep').checked || $('#check-keep-up').checked);
   btn.disabled = true;
-  btn.textContent = 'Signing in…';
+  btn.textContent = 'One sec…';
   const res = tab === 'signin'
-    ? await S.signIn(email, pass)
-    : await S.signUp(email, pass, $('#in-username').value.trim() || email.split('@')[0]);
+    ? await S.signIn(uname, pass)
+    : await S.signUp(uname, pass);
   btn.disabled = false;
   btn.textContent = tab === 'signin' ? 'Sign in' : 'Sign up';
   if (!res.ok) { errEl.textContent = res.error?.message || 'Something went wrong. Try again.'; return; }
-  if (tab === 'signup' && !res.session) {
-    $('#verify-email-name').textContent = email;
-    $('#verify-panel').classList.remove('hidden');
-    $('#form-signup').classList.add('hidden');
-    startResendTimer();
-  } else {
-    goHome();
-  }
-}
-
-let resendCount = 0, resendTimer = null;
-function startResendTimer() {
-  resendCount = 60;
-  $('#btn-resend-verify').disabled = true;
-  clearInterval(resendTimer);
-  resendTimer = setInterval(() => {
-    resendCount--;
-    $('#resend-count').textContent = resendCount > 0 ? `Resend available in ${resendCount}s` : '';
-    if (resendCount <= 0) { clearInterval(resendTimer); $('#btn-resend-verify').disabled = false; }
-  }, 1000);
+  goHome();
 }
 
 /* ─────────────────────────── landing ─────────────────────────────── */
@@ -810,12 +798,7 @@ function wireUI() {
   $('#tab-signup').onclick = () => setAuthTab('signup');
   $('#form-signin').addEventListener('submit', e => submitAuth('signin', e));
   $('#form-signup').addEventListener('submit', e => submitAuth('signup', e));
-  $('#btn-resend-verify').onclick = async () => {
-    await S.resendVerification($('#verify-email-name').textContent);
-    toast('Verification email resent');
-    startResendTimer();
-  };
-  $('#btn-back-signin').onclick = () => { $('#verify-panel').classList.add('hidden'); $('#form-signup').classList.remove('hidden'); };
+  $('#in-username').addEventListener('input', () => syncPlaceboEmail());
 
   $('#btn-single').onclick = () => { state.mode = 'single'; state.shots = []; enterCapture(); enterCrt(); };
   $('#open-double-host').onclick = () => openInvite();

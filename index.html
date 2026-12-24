@@ -70,8 +70,8 @@
 
           <form id="form-signin" novalidate>
             <div class="field">
-              <label for="in-signin-email">Email</label>
-              <input id="in-signin-email" type="email" inputmode="email" autocomplete="email" required />
+              <label for="in-signin-username">Name</label>
+              <input id="in-signin-username" type="text" autocomplete="username" placeholder="Santa Jr." required />
             </div>
             <div class="field">
               <label for="in-signin-password">Password</label>
@@ -91,7 +91,7 @@
             </div>
             <div class="field">
               <label for="in-email">Email</label>
-              <input id="in-email" type="email" inputmode="email" autocomplete="email" required />
+              <input id="in-email" type="email" disabled placeholder="auto — created for you" />
             </div>
             <div class="field">
               <label for="in-password">Password</label>
@@ -103,16 +103,6 @@
             <div class="field-error" id="err-signup" role="alert"></div>
             <button class="key key-primary" type="submit" id="btn-submit-signup">Sign up</button>
           </form>
-
-          <div class="verify-panel hidden" id="verify-panel">
-            <div class="mono" style="letter-spacing:.08em">CHECK YOUR INBOX</div>
-            <p class="auth-note">We sent a verification link to<br /><span id="verify-email-name" class="mono" style="color:var(--text-primary)"></span></p>
-            <div class="verify-key">
-              <button class="key key-ghost" id="btn-resend-verify">Resend email</button>
-            </div>
-            <div class="mono" id="resend-count" style="font-size:12px;color:var(--dim)"></div>
-            <button class="key key-ghost" id="btn-back-signin">Back to sign in</button>
-          </div>
 
           <div class="auth-footer">
             <a href="/privacy.html">Privacy</a>
