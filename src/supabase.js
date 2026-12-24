@@ -54,6 +54,7 @@ export async function signUp(username, password) {
   }
   if (!data.session) return { ok: false, error: { message: GATE_MSG } };
   const m = loadMap(); m[username.toLowerCase()] = email; saveMap(m);
+  ensureUserRow();          // materialize the strips FK target
   return { ok: true };
 }
 
@@ -63,6 +64,7 @@ export async function signIn(username, password) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { ok: false, error };
   const m = loadMap(); m[key] = email; saveMap(m);
+  ensureUserRow();          // materialize the strips FK target
   return { ok: true };
 }
 
@@ -74,9 +76,21 @@ const GATE_MSG = 'Sign-up is blocked by this project\'s Supabase settings (Email
  *  session would otherwise skip the sign-in gate entirely */
 const alive = s => !s || !s.expires_at || Date.now() < s.expires_at * 1000;
 
+/* supabase-js v2 begins its session recovery asynchronously after
+ * createClient; for a few hundred ms getSession() reports no session even
+ * though signUp/signIn just resolved one and persisted it. Reading the
+ * persisted copy directly is race-free — it is always written before the
+ * auth promise resolves. */
+function storedSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_SESSION) || 'null');
+    return s && s.user ? s : null;
+  } catch { return null; }
+}
+
 export function currentUser() {
   const { data } = supabase.auth.getSession();
-  const s = data?.session;
+  const s = data?.session || storedSession();
   return s && alive(s) ? s.user : null;
 }
 
@@ -90,14 +104,39 @@ export function signOut() {
 
 const uid = () => currentUser()?.id || anonymousId;
 
+/* the strips table FKs into fotomat_users (the pre-GoTrue account table),
+ * so every sign-in must materialize its row there. Idempotent: a conflict
+ * just means the row already exists. */
+async function ensureUserRow() {
+  const u = currentUser();
+  if (!u) return;
+  const { error } = await supabase.from('fotomat_users').insert({
+    id: u.id,
+    username: currentUsername(),
+    password_hash: `goTrue:${u.id}`,
+  });
+  if (error && String(error.code) !== '23505' && !/duplicate key/i.test(error.message)) {
+    console.warn('ember: could not ensure fotomat_users row —', error.message);
+  }
+}
+
+/* the strips table requires a username on the row — take it from the
+ * account's signup metadata, or the email prefix for legacy accounts */
+function currentUsername() {
+  const u = currentUser();
+  return u?.user_metadata?.username || (u?.email || '').split('@')[0] || 'anon';
+}
+
 /* ── strips ─────────────────────────────────────────────────────────── */
 
 /** save composed strip; returns { ok, offline } */
 export async function saveStrip(jpegDataUrl) {
   const local = lsLoad();
+  await ensureUserRow();    // rows must pre-exist the FK — idempotent
   try {
     const { error } = await supabase.from(STRIPS_TABLE).insert({
       user_id: uid(),
+      username: currentUsername(),
       photo_1: jpegDataUrl,
       created_at: new Date().toISOString(),
     });

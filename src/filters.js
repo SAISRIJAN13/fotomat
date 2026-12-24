@@ -45,9 +45,16 @@ export function cssFilter(id) {
 /* pixel shader — applies the same params per channel, plus grain/vignette
  * that CSS cannot cheaply fake. Photos enter as a 480×480 face crop. */
 export function applyFilter(ctx, img, id) {
+  // copy through a scratch layer: drawing a canvas onto *itself* wipes the
+  // target in some Chromes (empirically returns an empty bitmap)
+  const target = ctx.canvas;
+  const tmp = document.createElement('canvas');
+  tmp.width = target.width; tmp.height = target.height;
+  const tctx = tmp.getContext('2d');
+  tctx.drawImage(img, 0, 0, tmp.width, tmp.height);
+  ctx.clearRect(0, 0, target.width, target.height);
+  ctx.drawImage(tmp, 0, 0, target.width, target.height);
   const p = P[id] || {};
-  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.drawImage(img, 0, 0, ctx.canvas.width, ctx.canvas.height);
   if (!id || id === 'none') return;
 
   const w = ctx.canvas.width, h = ctx.canvas.height;

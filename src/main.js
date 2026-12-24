@@ -123,6 +123,8 @@ function enterCrt() {
   const dismiss = () => { w.classList.add('leaving'); setTimeout(() => w.remove(), 340); };
   w.addEventListener('click', dismiss);
   crt.appendChild(w);
+  // never let the splash eat the user's first tap on a button
+  setTimeout(dismiss, 2600);
 }
 
 let toastTimer = null;
@@ -260,6 +262,23 @@ function renderDots() {
   $$('#cap-dots .dot').forEach((d, i) => {
     d.style.visibility = i < total ? 'visible' : 'hidden';
     d.classList.toggle('filled', i < state.shots.length);
+  });
+  renderMiniStrip();
+}
+
+/* last-shot tray — each Keep visibly lands "in the strip" */
+function renderMiniStrip() {
+  $$('#mini-strip canvas').forEach((c, i) => {
+    const shot = state.shots[i];
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, c.width, c.height);
+    if (shot) {
+      g.drawImage(shot, 0, 0, c.width, c.height);
+      c.classList.add('filled');
+    } else {
+      c.classList.remove('filled');
+    }
+    c.style.visibility = i < (state.mode === 'double' ? 2 : 4) ? 'visible' : 'hidden';
   });
 }
 

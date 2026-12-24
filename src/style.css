@@ -412,6 +412,14 @@ model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
 .shot-dots { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 4; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; border: 1px solid rgba(230,215,194,.5); }
 .dot.filled { background: var(--blood); border-color: var(--blood); }
+.mini-strip { position: absolute; top: calc(env(safe-area-inset-top) + 36px); left: 50%; transform: translateX(-50%); display: flex; gap: 5px; z-index: 4; }
+.mini-strip canvas {
+  width: 40px; height: 30px; border: 1px solid rgba(230,215,194,.18);
+  border-radius: 3px; background: rgba(0,0,0,.55);
+  filter: grayscale(.6) brightness(.9);
+  transition: filter 180ms var(--ease-out), border-color 180ms;
+}
+.mini-strip canvas.filled { border-color: var(--blood); filter: none; }
 .shutter {
   position: absolute; bottom: calc(16px + env(safe-area-inset-bottom));
   left: 50%; transform: translateX(-50%);
