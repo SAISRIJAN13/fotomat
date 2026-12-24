@@ -23,12 +23,12 @@ export function keepMe() { return localStorage.getItem('ember-keep') !== '0'; }
 
 /** Returns { ok, needsVerify } — account-based nav (Photobooth / My pictures / Log out) */
 export async function signUp(email, password, username) {
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email, password,
     options: { data: { username } },
   });
   if (error) return { ok: false, error };
-  return { ok: true, needsVerify: true };
+  return { ok: true, session: data.session ?? null, needsVerify: !data.session };
 }
 
 export async function signIn(email, password) {

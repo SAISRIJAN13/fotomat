@@ -162,7 +162,7 @@ async function submitAuth(tab, ev) {
   btn.disabled = false;
   btn.textContent = tab === 'signin' ? 'Sign in' : 'Sign up';
   if (!res.ok) { errEl.textContent = res.error?.message || 'Something went wrong. Try again.'; return; }
-  if (tab === 'signup') {
+  if (tab === 'signup' && !res.session) {
     $('#verify-email-name').textContent = email;
     $('#verify-panel').classList.remove('hidden');
     $('#form-signup').classList.add('hidden');
