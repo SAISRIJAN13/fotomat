@@ -12,6 +12,26 @@ export const CODE_LEN = 6;
 export const CONNECT_TIMEOUT = 15_000;
 export const EXPIRY_PAD_MS = 10_000; /* code stays joinable 10s past connect */
 
+/* joiner-side patience: re-dial a few times (the host's peer may still be
+ * registering when we dial), then a deadline turns a silent hang — direct
+ * link blocked by client isolation / NAT, no error event ever fires —
+ * into an actionable message. */
+const JOIN_RETRY_MS = 3000;
+const JOIN_RETRY_MAX = 3;
+const JOIN_WAIT_MS = 25_000;
+
+/* ICE: Google STUN first; a public TURN relay is the fallback path so the
+ * join still works on guest/campus Wi-Fi with client isolation (direct
+ * device-to-device traffic is blocked there). If the relay is down, ICE
+ * just has one fewer candidate — no worse than before. */
+const ICE_CONFIG = {
+  iceServers: [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:80?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+  ],
+};
+
 const prefixed = c => `ember-xmas-${c}`;
 
 export function newCode() {
@@ -43,14 +63,32 @@ export class Session {
     this.code = role === 'host' ? newCode() : code.toUpperCase();
     // host claims the shared code as its peer id; the joiner dials it with an
     // anonymous peer (an explicit id here collides → "ID is taken")
-    this.peer = new Peer(role === 'host' ? prefixed(this.code) : undefined, { debug: 1 });
+    this.peer = new Peer(role === 'host' ? prefixed(this.code) : undefined, { debug: 1, config: ICE_CONFIG });
     this.conn = null;
     this.halves = { host: null, join: null };
     this.openedAt = Date.now();
 
     this.peer.on('open', () => this.emit('ready', this.code));
-    this.peer.on('error', err => this.emit('error', err));
+    this.peer.on('error', err => this.onPeerError(err));
     this.peer.on('connection', conn => this.accept(conn));
+  }
+
+  /** broker-level errors. A joiner who dials a code whose host peer hasn't
+   *  registered yet gets 'peer-unavailable' — worth re-dialing a few times
+   *  before pronouncing the code dead. Also retry on generic connection
+   *  errors that some networks emit (noise, timeout) instead of silently
+   *  hanging forever. */
+  onPeerError(err) {
+    const isUnavail = err && err.type === 'peer-unavailable';
+    const isJoin = this.role === 'join';
+    const canRetry = isJoin && this._attempts < JOIN_RETRY_MAX
+      && (!this.conn || !this.conn.open);
+    if ((isUnavail || !isUnavail) && canRetry) {  // always retry for join role while attempts remain
+      this._attempts++;
+      this._retry = setTimeout(() => this.startDial(), JOIN_RETRY_MS);
+      return;
+    }
+    this.emit('error', err);
   }
 
   emit(type, payload) {
@@ -66,20 +104,27 @@ export class Session {
   /** joiner dials the code — only after the socket is open (peerjs 1.5.5
    *  silently drops send() before the WS opens, so connect() must not race it) */
   join() {
-    const dial = () => {
-      const conn = this.peer.connect(prefixed(this.code), { reliable: true });
-      this.wire(conn);
-      conn.on('open', () => conn.send(PACKET.ready('join')));
-      conn.on('data', d => this.handleJoin(d));
-    };
-    if (this.peer.open) dial();
-    else this.peer.once('open', dial);
+    this._attempts = 0;
+    if (this.peer.open) this.startDial();
+    else this.peer.once('open', () => this.startDial());
+    // backstop for silent hangs: some networks allow signaling but block the
+    // direct link, so no error ever fires — turn the wait into a message
+    this._deadline = setTimeout(() => {
+      if (!this.conn || !this.conn.open) this.emit('join-timeout');
+    }, JOIN_WAIT_MS);
+  }
+
+  startDial() {
+    const conn = this.peer.connect(prefixed(this.code), { reliable: true });
+    this.wire(conn);
+    conn.on('open', () => conn.send(PACKET.ready('join')));
+    conn.on('data', d => this.handleJoin(d));
   }
 
   wire(conn) {
     if (this.conn) return;
     this.conn = conn;
-    conn.on('open', () => this.emit('peer-open'));
+    conn.on('open', () => { clearTimeout(this._deadline); this.emit('peer-open'); });
     conn.on('close', () => this.emit('peer-close'));
     conn.on('error', () => this.emit('peer-close'));
   }
@@ -130,6 +175,8 @@ export class Session {
 
   /** swap both halves into one 480×1470 strip via main.js compose */
   destroy() {
+    clearTimeout(this._retry);
+    clearTimeout(this._deadline);
     try { if (this.conn) this.conn.close(); } catch {}
     try { this.peer.destroy(); } catch {}
   }

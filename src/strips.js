@@ -123,19 +123,30 @@ export function drawCover(ctx, src, x, y, w, h) {
 
 const gradCache = new Map(); // `${filterId}|${slotIndex}|${src}` → 456×342 canvas
 function gradedSlot(src, filterId, slotIndex, filterFn) {
-  // pre-graded 456×342 canvas → pass through untouched (double mode, single capture)
-  if ((src.width === SLOT.w && src.height === SLOT.h)) return src;
-  const key = `${filterId}|${slotIndex}|${src.src || '?src'}`;
-  let c = gradCache.get(key);
-  if (!c) {
-    c = document.createElement('canvas');
+  // Always apply the filter function when a non-'none' filter is requested,
+  // even if the source is already the right size. This ensures that changing
+  // the filter after shots are taken, or photos captured on a different
+  // device, always respects the current filterId. The pre-existing pass-through
+  // was an optimization for double-mode where filters are capture-time baked,
+  // but it can cause stale-filter visuals when the filter changes.
+  if (filterId && filterId !== 'none' && filterFn) {
+    // Resize/convert if needed, then apply the filter shader
+    if (!(src.width === SLOT.w && src.height === SLOT.h)) {
+      const c = document.createElement('canvas');
+      c.width = SLOT.w; c.height = SLOT.h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(src, 0, 0, SLOT.w, SLOT.h);
+      return filterFn(ctx) ? c : null;
+    }
+    // Source is already 456×342 — apply filter in-place on a fresh copy
+    const c = document.createElement('canvas');
     c.width = SLOT.w; c.height = SLOT.h;
     const ctx = c.getContext('2d', { willReadFrequently: true });
-    drawCover(ctx, src, 0, 0, SLOT.w, SLOT.h);
-    if (filterId && filterId !== 'none' && filterFn) filterFn(ctx);
-    gradCache.set(key, c);
+    ctx.drawImage(src, 0, 0, SLOT.w, SLOT.h);
+    return filterFn(ctx) ? c : null;
   }
-  return c;
+  // filterId is 'none' or null → pass source through unchanged
+  return src;
 }
 
 /**

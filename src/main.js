@@ -336,6 +336,7 @@ function initPeer() {
         break;
       case 'peer-open':
         $('#err-invite').textContent = '';
+        if (s.role === 'host') $('#invite-count').textContent = 'joined';   // beat the 1s tick
         enterCapture();
         break;
       case 'half': {
@@ -375,6 +376,7 @@ function initPeer() {
             $('#err-enter').textContent = 'Could not reach the connection service from this device. Check Wi-Fi or VPN, then try again.';
           }
           $('#btn-enter-go').disabled = false;
+          try { s.destroy(); } catch {}
           state.session = null;
         } else if (!s.hasPair()) {
           // host's link to the cloud died before anyone joined — the code on
@@ -389,6 +391,14 @@ function initPeer() {
         }
         break;
       }
+      case 'join-timeout':
+        if (s.role === 'join') {
+          $('#btn-enter-go').disabled = false;
+          $('#err-enter').textContent = 'The code was found, but the direct connection is blocked — some networks block device-to-device links. Put both phones on the same Wi-Fi (or share one hotspot), then rejoin with a fresh code.';
+          try { s.destroy(); } catch {}
+          state.session = null;
+        }
+        break;
       case 'peer-close':
         showRescue();
         break;
@@ -808,6 +818,8 @@ function openEnter() {
   state.doublePos = 'join';
   show('enter');
   enterCrt();
+  $('#err-enter').textContent = '';
+  $('#in-code').value = '';
 }
 
 function startJoin(c) {
